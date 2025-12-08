@@ -244,20 +244,6 @@ export function exportPostgreSQL({
 
                         // Handle PostgreSQL specific type formatting
                         let typeWithSize = typeName;
-                        let serialType = null;
-
-                        if (field.increment && !field.nullable) {
-                            if (
-                                typeName.toLowerCase() === 'integer' ||
-                                typeName.toLowerCase() === 'int'
-                            ) {
-                                serialType = 'SERIAL';
-                            } else if (typeName.toLowerCase() === 'bigint') {
-                                serialType = 'BIGSERIAL';
-                            } else if (typeName.toLowerCase() === 'smallint') {
-                                serialType = 'SMALLSERIAL';
-                            }
-                        }
 
                         if (field.characterMaximumLength) {
                             if (
@@ -300,7 +286,10 @@ export function exportPostgreSQL({
 
                         // Handle identity generation
                         let identity = '';
-                        if (
+                        if (field.increment) {
+                            // Use modern GENERATED ALWAYS AS IDENTITY instead of SERIAL
+                            identity = ' GENERATED ALWAYS AS IDENTITY';
+                        } else if (
                             field.default &&
                             field.default.includes('nextval')
                         ) {
@@ -325,7 +314,7 @@ export function exportPostgreSQL({
                                 : '';
 
                         // Do not add PRIMARY KEY as a column constraint - will add as table constraint
-                        return `${exportFieldComment(field.comments ?? '')}    ${fieldName} ${serialType || typeWithSize}${serialType ? '' : notNull}${identity}${unique}${defaultValue}`;
+                        return `${exportFieldComment(field.comments ?? '')}    ${fieldName} ${typeWithSize}${notNull}${identity}${unique}${defaultValue}`;
                     })
                     .join(',\n')}${
                     primaryKeyFields.length > 0
