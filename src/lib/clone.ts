@@ -138,7 +138,41 @@ export const cloneDiagram = (
     const { generateId } = options;
     const diagramId = generateId();
 
-    const idsMap = generateIdsMapFromDiagram(diagram, generateId);
+    // Sort tables by createdAt, then by name
+    const sortedTables = [...(diagram.tables ?? [])].sort((a, b) => {
+        if (a.createdAt !== b.createdAt) {
+            return a.createdAt - b.createdAt;
+        }
+        return a.name.localeCompare(b.name);
+    });
+
+    // Create sorted diagram for ID generation
+    const sortedDiagram = { ...diagram, tables: sortedTables };
+    const idsMap = generateIdsMapFromDiagram(sortedDiagram, generateId);
+
+    // Override field IDs to be tableId * 10000 + fieldIndex
+    sortedTables.forEach((table) => {
+        const tableId = idsMap.get(table.id);
+        if (tableId) {
+            const tableIdNum = parseInt(tableId, 10);
+            table.fields.forEach((field, index) => {
+                const fieldId = (tableIdNum * 10000 + index + 1).toString();
+                idsMap.set(field.id, fieldId);
+            });
+        }
+    });
+
+    // Override relationship IDs to be 9998000 + relationshipIndex
+    diagram.relationships?.forEach((relationship, index) => {
+        const relationshipId = (9100000000 + index + 1).toString();
+        idsMap.set(relationship.id, relationshipId);
+    });
+
+    // Override note IDs to be 9999000 + noteIndex
+    diagram.notes?.forEach((note, index) => {
+        const noteId = (9200000000 + index + 1).toString();
+        idsMap.set(note.id, noteId);
+    });
 
     const getNewId = (id: string): string | null => {
         const newId = idsMap.get(id);
@@ -148,10 +182,9 @@ export const cloneDiagram = (
         return newId;
     };
 
-    const tables: DBTable[] =
-        diagram.tables?.map((table) =>
-            cloneTable(table, { generateId, idsMap })
-        ) ?? [];
+    const tables: DBTable[] = sortedTables.map((table) =>
+        cloneTable(table, { generateId, idsMap })
+    );
 
     const relationships: DBRelationship[] =
         diagram.relationships
@@ -256,14 +289,18 @@ export const cloneDiagram = (
 
     return {
         diagram: {
-            ...diagram,
             id: diagramId,
-            dependencies,
-            relationships,
-            tables,
-            areas,
-            notes,
-            customTypes,
+            name: diagram.name,
+            databaseType: diagram.databaseType,
+            ...(diagram.databaseEdition && {
+                databaseEdition: diagram.databaseEdition,
+            }),
+            ...(tables.length > 0 && { tables }),
+            ...(relationships.length > 0 && { relationships }),
+            ...(dependencies.length > 0 && { dependencies }),
+            ...(areas.length > 0 && { areas }),
+            ...(customTypes.length > 0 && { customTypes }),
+            ...(notes.length > 0 && { notes }),
             createdAt: diagram.createdAt
                 ? new Date(diagram.createdAt)
                 : new Date(),
