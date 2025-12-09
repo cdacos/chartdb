@@ -150,10 +150,11 @@ export const cloneDiagram = (
     const sortedDiagram = { ...diagram, tables: sortedTables };
     const idsMap = generateIdsMapFromDiagram(sortedDiagram, generateId);
 
+    // Only override IDs with numeric calculations when using a numeric generator
     // Override field IDs to be tableId * 10000 + fieldIndex
     sortedTables.forEach((table) => {
         const tableId = idsMap.get(table.id);
-        if (tableId) {
+        if (tableId && !isNaN(parseInt(tableId, 10))) {
             const tableIdNum = parseInt(tableId, 10);
             table.fields.forEach((field, index) => {
                 const fieldId = (tableIdNum * 10000 + index + 1).toString();
@@ -162,13 +163,13 @@ export const cloneDiagram = (
         }
     });
 
-    // Override relationship IDs to be 9998000 + relationshipIndex
+    // Override relationship IDs to be 9100000000 + relationshipIndex
     diagram.relationships?.forEach((relationship, index) => {
         const relationshipId = (9100000000 + index + 1).toString();
         idsMap.set(relationship.id, relationshipId);
     });
 
-    // Override note IDs to be 9999000 + noteIndex
+    // Override note IDs to be 9200000000 + noteIndex
     diagram.notes?.forEach((note, index) => {
         const noteId = (9200000000 + index + 1).toString();
         idsMap.set(note.id, noteId);
